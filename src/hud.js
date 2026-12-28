@@ -6,9 +6,10 @@ import {timeToRepair} from './incident.js'
 import {clamp,sections,stageAt,STAGE,LENGTH,finishName,timeStr} from './route.js'
 import {outlinedSpeed,dial,startAngle,sweep} from './instruments.js'
 import {compass} from './navigation.js'
+import {cevir,yerellestir,turkce} from './dil.js'
 export {dial}
 const $=id=>document.getElementById(id)
-const text=(el,v)=>{if(el.textContent!==v)el.textContent=v}
+const text=(el,v)=>{v=cevir(v);if(el.textContent!==v)el.textContent=v}
 const attribute=(el,key,v)=>{if(el.getAttribute(key)!==v)el.setAttribute(key,v)}
 
 export function lengthLabel(m,imperial=false){
@@ -40,8 +41,9 @@ export class HUD{
       <div class="objective">
         <aside id="standing" hidden><span>Position</span><div><strong id="rank">6</strong><small id="field">/ 6</small></div></aside>
         <div class="routeUnit">
-          <div class="objectiveTitle"><span id="place"></span><span class="trackRule"><i id="progress"></i></span></div>
+          <div class="objectiveTitle"><span id="place" lang="it"></span><span class="trackRule"><i id="progress"></i></span></div>
           <div class="nextLeg">`+waypoint+`<span id="next"></span><span id="remain">4.0 km</span></div>
+          <div id="cuzdan" hidden></div>
           <div id="partner" hidden></div>
           <div class="now" id="now" role="status"></div>
         </div>
@@ -72,6 +74,7 @@ export class HUD{
       <strong id="duoCount" hidden aria-live="polite"></strong>
       <button class="signal" id="signal" aria-live="polite" data-do="recover" hidden disabled></button>
       `+touchLayout()
+    yerellestir(hud)
     this.chart=new Chart()
     this.drawMap=compass($('map'),this.chart)
     this.redline=7850
@@ -85,7 +88,7 @@ export class HUD{
   updatePrefs(p){
     $('sound').innerHTML=icon(p.muted?'muted':'volume',20)
     $('sound').setAttribute('aria-pressed',String(!p.muted))
-    $('units').textContent=p.imperial?'mph':'km/h'
+    $('units').textContent=p.imperial?'mph':turkce()?'km/s':'km/h'
     $('fps').hidden=!p.fps
     $('paddles').hidden=!p.gearbox
     setTouch(this.root,p)
@@ -106,6 +109,11 @@ export class HUD{
     text($('now'),value)
     $('now').classList.add('in')
     this.showTime=performance.now()+seconds*1000
+  }
+  // Kariyer kapalıyken satır hiç görünmez.
+  cuzdan(value){
+    text($('cuzdan'),value)
+    $('cuzdan').hidden=!value
   }
   expire(now){
     if(this.showTime&&now>this.showTime){$('now').classList.remove('in');this.showTime=0}
@@ -200,10 +208,11 @@ export class HUD{
       if(!note){el.textContent='';el.removeAttribute('aria-label');return}
       // Only fixed HUD copy and locally computed numerical values are drawn.
       const mark=mask?axleDiagram(mask,burst):icon(this.hot&&!repair?'brake':'car',22)
-      const hint=touch?'Tap to repair':'Press R to repair'
-      el.setAttribute('aria-label',note+(repair?'. '+hint:''))
+      const hint=cevir(touch?'Tap to repair':'Press R to repair')
+      const warning=cevir(note)
+      el.setAttribute('aria-label',warning+(repair?'. '+hint:''))
       el.classList.toggle('severe',!!burst||s.wrecked)
-      el.innerHTML=mark+'<span><b>'+note+'</b>'+(repair?'<small>'+hint+'</small>':'')+'</span>'
+      el.innerHTML=mark+'<span><b>'+warning+'</b>'+(repair?'<small>'+hint+'</small>':'')+'</span>'
     }
   }
 }

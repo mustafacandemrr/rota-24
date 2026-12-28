@@ -12,6 +12,8 @@ import {lineup,colours} from './motor.js'
 import {designOptions,designFor,raceNumbers} from './livery.js'
 import {weatherNames} from './climate.js'
 import {tracks} from './audio.js'
+import {fiyatlar,gorevler,lira} from './kariyer.js'
+import {cevir,yerellestir,turkce} from './dil.js'
 const $=id=>document.getElementById(id)
 const row=(id,label,pic,right='')=>'<button class="row" data-action="'+id+'">'+(pic?.startsWith('#')?'<span class="ordinal">'+pic.slice(1)+'</span>':pic?icon(pic):'')+'<span>'+label+'</span>'+(right?'<span class="end">'+right+'</span>':'')+'</button>'
 const adjust=(id,label,right,pic)=>row(id,label,pic,icon('left',14)+right+icon('arrow',14))
@@ -108,7 +110,7 @@ export class Menu {
       }
     })
     this.gesture=new OrbitGesture()
-    const canDrag=()=>['photo','garage','workshop'].includes(this.page)&&!this.app.saving
+    const canDrag=()=>['photo','garage','workshop','satinal'].includes(this.page)&&!this.app.saving
     this.root.addEventListener('pointerdown',e=>{
       if(!canDrag()||e.target.closest('button,.panel,.hints'))return
       if(!this.gesture.start(e.pointerId,e.clientX,e.clientY))return
@@ -134,6 +136,7 @@ export class Menu {
     this.app.invalidate()
   }
   show(page,select=0){
+    this.vitrinKapat(page)
     this.app.clearInput()
     this.app.audio.paused(true)
     this.gesture.clear()
@@ -146,7 +149,7 @@ export class Menu {
     if(page==='photo'){
       this.photoIndex=this.app.prefs.camera===4?interiorFirst:0
       this.orbit=photoView(this.photoIndex,this.app.state.carId)
-    }else if(page==='garage'||page==='workshop'){
+    }else if(['garage','workshop','satinal'].includes(page)){
       if(!this.orbit?.garage)this.orbit={azimuth:.759,pitch:.205,radius:7.78,height:.66,fov:37,shift:.193,garage:true}
     }else if(page==='finish'){
       this.orbit={azimuth:-.412,pitch:.176,radius:5.72,height:1.04,fov:46,shift:.186,finish:true}
@@ -168,7 +171,12 @@ export class Menu {
     }else if(this.page==='finish')this.app.restart()
     else this.close()
   }
+  vitrinKapat(page=''){
+    if(!this.app.vitrin||page==='satinal')return
+    this.app.goster(this.app.prefs.car)
+  }
   close(){
+    this.vitrinKapat()
     this.page=''
     this.history=[]
     this.root.hidden=true
@@ -181,7 +189,8 @@ export class Menu {
   build(){
     const {state:s,prefs:p}=this.app
     const event=s.racing||s.competing
-    const labelsMap={lobby:'Private drive',duoFinish:'Punta Stella',exitPair:'End drive?',pause:'Pause',race:'Road race',standings:'Standings',endRace:'Leave race',settings:'Settings',garage:'Garage',workshop:'Design',controls:'Controls',route:'The route',lookouts:'Scenic starts',viewpoint:'Travel',trial:'Time trial',finish:'Finish',splits:'Sector times',restart:'Restart',endTrial:'Leave trial',travel:'Travel',bookmark:'Continue'}
+    const kariyer=this.app.kariyer
+    const labelsMap={gorevler:'Görevler',satinal:'Satın al',lobby:'Private drive',duoFinish:'Punta Stella',exitPair:'End drive?',pause:'Pause',race:'Road race',standings:'Standings',endRace:'Leave race',settings:'Settings',garage:'Garage',workshop:'Design',controls:'Controls',route:'The route',lookouts:'Scenic starts',viewpoint:'Travel',trial:'Time trial',finish:'Finish',splits:'Sector times',restart:'Restart',endTrial:'Leave trial',travel:'Travel',bookmark:'Continue'}
     const km=km=>(km*(p.imperial?.621371:1)).toFixed(1)+(p.imperial?' mi':' km')
     const car=lineup[s.carId]
     const mark=this.app.journey.option(s)
@@ -194,6 +203,7 @@ export class Menu {
       const challenge=s.competing?row('standings','Standings','chequers',s.race.place+' / '+s.race.total)+row('endRace','Leave race','road'):
         (s.racing?'':row('race','Road race','chequers'))+row('trial',s.racing?'Leave time trial':'Time trial','timer')
       body='<nav>'+row('resume','Resume','resume')+(event&&s.started?'':row('garage','Change car','car'))+
+        (kariyer?row('gorevler','Görevler','flag',kariyer.biten.length+' / '+gorevler.length):'')+
         (!event&&this.app.duo.online?row('lobby','Private drive','duo'):'')+bookmark+row('route','Route map','pin')+challenge+times+
         row('photo','Photo mode','photo')+row('settings','Settings','tune')+row('controls','Controls','controls')+row('restart','Restart','restart')+'</nav>'
       if(s.pair){
@@ -242,11 +252,30 @@ export class Menu {
     if(this.page==='garage'){
       const paint=p.paints[s.carId]
       body='<div class="stack"><div class="kicker">Verona &nbsp; / &nbsp; '+car.year+'</div><div class="subhead">'+car.name+'</div><div class="detail">'+car.type+'</div>'+
-       stats([['Power',car.power+' hp'],['Curb weight',car.weight.toLocaleString('en-US')+' kg'],['Top speed',Math.round(car.speed*(p.imperial?.621371:1))+(p.imperial?' mph':' km/h')]])+
+       stats([['Power',car.power+' hp'],['Curb weight',car.weight.toLocaleString(turkce()?'tr-TR':'en-US')+' kg'],['Top speed',Math.round(car.speed*(p.imperial?.621371:1))+(p.imperial?' mph':' km/h')]])+
        '<div class="kicker">'+colours[paint][0]+'</div><div class="swatches">'+colours.map(([label,hex],i)=>'<button data-action="paint-'+i+'" aria-label="'+label+'" title="'+label+'" class="swatch '+(i===paint?'on':'')+'" style="--color:'+hex+'"></button>').join('')+'</div>'+
-       lineup.map((v,i)=>row('car-'+i,v.name,'#0'+(i+1),s.carId===i?icon('check'):'')).join('')+
+       lineup.map((v,i)=>row('car-'+i,v.name,'#0'+(i+1),s.carId===i?icon('check'):kariyer&&!kariyer.sahip(i)?lira(fiyatlar[i]):'')).join('')+
        row('workshop','Customise','tune',icon('arrow',15))+'</div>'
       footer=hints(['decrease','Paint','←'],['increase','Paint','→'],['front','Rotate','C'],['back','Done','Esc'])
+    }
+    if(this.page==='satinal'){
+      const i=this.hedefArac,v=lineup[i],eksik=fiyatlar[i]-kariyer.para
+      body='<div class="stack"><div class="kicker">Verona &nbsp; / &nbsp; '+v.year+'</div><div class="subhead">'+v.name+'</div><div class="detail">'+v.type+'</div>'+
+        stats([['Power',v.power+' hp'],['Curb weight',v.weight.toLocaleString('tr-TR')+' kg'],['Top speed',Math.round(v.speed*(p.imperial?.621371:1))+(p.imperial?' mph':' km/h')],['Fiyat',lira(fiyatlar[i])],['Paran',lira(kariyer.para)]])+
+        (eksik>0?'<p class="detail">Bu araba için '+lira(eksik)+' daha kazanman gerekiyor. Yarışlar ve görevler en hızlı yol.</p>':row('satinalNow','Satın al','check',lira(fiyatlar[i])))+
+        row('back','Back','left')+'</div>'
+      footer=hints(['select','Select','Enter'],['front','Rotate','C'],['back','Back','Esc'])
+    }
+    if(this.page==='gorevler'){
+      const sirali=[...gorevler].sort((a,b)=>kariyer.tamam(a)-kariyer.tamam(b))
+      body='<div class="stack gorevListe"><div class="kicker">'+kariyer.biten.length+' / '+gorevler.length+' tamamlandı &nbsp; / &nbsp; '+lira(kariyer.para)+'</div>'+
+        sirali.map(g=>{
+          const bitti=kariyer.tamam(g),n=kariyer.ilerleme(g)
+          return '<div class="gorev'+(bitti?' bitti':'')+'"><div><b>'+g.ad+'</b><span>'+g.aciklama+'</span></div>'+
+            '<div><b>'+lira(g.odul)+'</b><span>'+(bitti?icon('check',16):Math.floor(n)+' / '+g.hedef)+'</span></div>'+
+            '<i style="--oran:'+(bitti?1:n/g.hedef).toFixed(3)+'"></i></div>'
+        }).join('')+'</div>'
+      footer=hints(['back','Back','Esc'])
     }
     if(this.page==='workshop'){
       const paint=p.paints[s.carId]
@@ -254,7 +283,7 @@ export class Menu {
       body='<div class="stack"><div class="kicker">Verona &nbsp; / &nbsp; '+car.name+'</div><div class="subhead">'+colours[paint][0]+(order[0]===2?' &nbsp; Nº '+raceNumbers[s.carId]:'')+'</div>'+
         '<div class="swatches">'+colours.map(([label,hex],i)=>'<button data-action="paint-'+i+'" aria-label="'+label+'" title="'+label+'" class="swatch '+(i===paint?'on':'')+'" style="--color:'+hex+'"></button>').join('')+'</div>'+
         adjust('repaint','Colour',colours[paint][0])+
-        designOptions.map((choices,i)=>adjust('order-'+i,['Livery','Finish','Wheels'][i],choices[order[i]])).join('')+
+        designOptions.map((choices,i)=>adjust('order-'+i,['Livery',turkce()?'Cila':'Finish','Wheels'][i],choices[order[i]])).join('')+
         row('factory','Restore original','restart')+'</div>'
       footer=hints(['decrease','Prev','←'],['increase','Next','→'],['front','Rotate','C'],['back','Done','Esc'])
     }
@@ -272,7 +301,7 @@ export class Menu {
     }
     if(this.page==='viewpoint'){
       const site=lookouts[this.site]
-      body='<div class="stack"><div class="kicker">'+site.section+' &nbsp; / &nbsp; '+km(site.d/1000)+'</div><div class="subhead">'+site.name+'</div>'+
+      body='<div class="stack"><div class="kicker"><span lang="it">'+site.section+'</span> &nbsp; / &nbsp; '+km(site.d/1000)+'</div><div class="subhead">'+site.name+'</div>'+
         '<div class="detail">'+site.description+'</div><br>'+row('siteNow','Start drive','resume')+row('back','Back','left')+'</div>'
       footer=backHint
     }
@@ -308,17 +337,19 @@ export class Menu {
         this.app.sectors.table(s,this.app.trial,p)+row('back','Back','left')+'</div>'
       footer=backHint
     }
+    const satirlar=kariyer?.sonuc||[]
+    const kazanc=satirlar.length?'<div class="kazanc">'+stats(satirlar.map(([ad,tutar])=>[ad,'+'+lira(tutar)]))+'</div>':''
     if(this.page==='finish'&&s.competing){
       const h=s.race.place===1?'Winner':s.race.place+' of '+s.race.total
       labelsMap.finish=h
       body='<div class="stack"><div class="kicker">'+difficultyNames[s.race.difficulty]+' &nbsp; / &nbsp; '+finishName+' &nbsp; / &nbsp; '+km(24)+'</div>'+
         '<div class="subhead">'+timeStr(s.timing)+(s.race.place>1?' &nbsp; <small>+'+s.race.leaderGapTime.toFixed(3)+' s</small>':'')+'</div>'+
-        raceTable(s,p)+row('restartNow','Race again','restart')+times+row('freeNow','Free drive','road')+row('photo','Photo mode','photo')+'</div>'
+        kazanc+raceTable(s,p)+row('restartNow','Race again','restart')+times+row('freeNow','Free drive','road')+row('photo','Photo mode','photo')+'</div>'
       footer=hints(['select','Select','Enter'])
     }else if(this.page==='finish'){
       body='<div class="stack"><div class="kicker">'+(s.racing?(this.app.record?'New personal best':'Time trial'):'Drive complete')+'</div><div class="subhead">'+finishName+'</div>'+
         stats([['Distance',km((LENGTH-s.entry)/1000)],['Time',timeStr(s.timing)],['Peak speed',Math.round(s.peak*(p.imperial?.621371:1))+(p.imperial?' mph':' km/h')],s.racing?['Penalties','+'+s.penalty+' s']:['Overtakes',String(s.passes)]])+
-        row('restartNow',s.racing?'Retry trial':'Drive again','restart')+times+(s.racing?row('freeNow','Free drive','road'):row('trialNow','Time trial','timer'))+row('photo','Photo mode','photo')+(s.racing?'':row('route','Route map','pin'))+'</div>'
+        kazanc+row('restartNow',s.racing?'Retry trial':'Drive again','restart')+times+(s.racing?row('freeNow','Free drive','road'):row('trialNow','Time trial','timer'))+row('photo','Photo mode','photo')+(s.racing?'':row('route','Route map','pin'))+'</div>'
       footer=hints(['select','Select','Enter'])
     }
     if(this.page==='photo'){
@@ -330,9 +361,10 @@ export class Menu {
         (this.orbit.aperture?'<button data-action="focus" aria-label="Focus distance" title="Focus distance (G)">'+icon('view',17)+focus[this.orbit.focus]+'</button>':'')+'</div><div class="hints">'+
         ['front','set-sky','download','back'].map((a,i)=>'<button data-action="'+a+'">'+icon(['view','sun','save','close'][i])+' '+['Camera','Light','Save photo','Exit'][i]+'</button>').join('')+'</div>'
     }else{
-      const meta=car.name+'<i></i><span class="dim">'+km(s.d/1000)+'</span>'
+      const meta=car.name+'<i></i><span class="dim">'+km(s.d/1000)+'</span>'+(kariyer?'<i></i><span>'+lira(kariyer.para)+'</span>':'')
       this.root.innerHTML='<div class="panel">'+brand+'<h1>'+labelsMap[this.page]+'</h1>'+body+'</div><div class="breadcrumb">'+meta+'</div>'+footer
     }
+    yerellestir(this.root)
     if(this.page==='lobby')this.app.duo.bind()
     if(this.page==='route')drawRoute(s,p.imperial,mark)
     this.items=Array.from(this.root.querySelectorAll('.row'))
@@ -350,7 +382,7 @@ export class Menu {
     if(this.page==='settings'){
       const [, ,help]=groups[this.group][1][i]
       const text=this.root.querySelector('.optionHelp')
-      if(text)text.textContent=help
+      if(text)text.textContent=cevir(help)
     }
     if(scroll&&this.page!=='splits')this.items[i].scrollIntoView({block:'nearest'})
   }
@@ -375,7 +407,7 @@ export class Menu {
     if(this.page==='photo'&&(code==='KeyF'||code==='KeyG')){
       this.act(code==='KeyF'?'aperture':'focus');return
     }
-    if(code==='KeyC'&&['photo','garage','workshop'].includes(this.page)){this.act('front');return}
+    if(code==='KeyC'&&['photo','garage','workshop','satinal'].includes(this.page)){this.act('front');return}
     if(code==='KeyW'&&this.page==='pause'){this.act('resume');return}
     if(code==='ArrowDown'||code==='KeyS')this.move(1)
     if(code==='ArrowUp'||code==='KeyW')this.move(-1)
@@ -474,6 +506,29 @@ export class Menu {
     if(!s.competing&&['endRace','endRaceNow','standings'].includes(name))return
     if(name==='raceNow'){app.restart(0,'race');return}
     if(name==='endRaceNow'){app.restart(s.d,'drive');return}
+    if(['gorevler','satinal','satinalNow'].includes(name)&&!app.kariyer)return
+    if(name.startsWith('car-')&&app.kariyer&&!app.kariyer.sahip(Number(name.slice(4)))){
+      const id=Number(name.slice(4))
+      if(!lineup[id])return
+      this.busy=true
+      try{
+        await app.goster(id)
+        this.hedefArac=id
+        this.index=id
+        this.go('satinal')
+      }finally{this.busy=false}
+      return
+    }
+    if(name==='satinalNow'){
+      const id=this.hedefArac
+      if(this.page!=='satinal'||!app.kariyer.satinAl(id))return
+      p.car=id
+      app.vitrin=false
+      app.applyDesign();app.save();app.cuzdan()
+      this.history.pop()
+      this.show('garage',id)
+      return
+    }
     if(name.startsWith('car-')){
       const id=Number(name.slice(4))
       this.busy=true

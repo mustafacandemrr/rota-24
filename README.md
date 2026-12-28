@@ -1,3 +1,13 @@
+# Rota 24
+
+**[Oyunu tarayıcıda oyna](https://mustafacandemrr.github.io/rota-24/)** · [Geliştirme notları](OYUN.md) · [MIT lisansı](LICENSE)
+
+Türkçe menü, para, görevler ve araba satın alma eklenmiş bir yarış oyunu. [Strada](https://github.com/Leonxlnx/Strada) üzerine kuruludur, Strada ekibiyle resmî bir bağı yoktur.
+
+Aşağıdaki bölüm orijinal Strada belgesidir.
+
+---
+
 # STRADA · Passo Sera
 
 **[Play Strada in your browser](https://strada-passo-sera.lexn8.chatgpt.site/)** · [Quick start](#development) · [Film notes](FILMS.md) · [MIT license](LICENSE)

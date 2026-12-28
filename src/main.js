@@ -19,6 +19,9 @@ import {HUD} from './hud.js'
 import {Menu} from './menu.js'
 import {Duo} from './duo.js'
 import {AudioDirector,tracks} from './audio.js'
+import {Kariyer,baslangicAraci,lira} from './kariyer.js'
+import {cevir,turkce} from './dil.js'
+import {oyunAdi} from './marka.js'
 
 const params=new URLSearchParams(location.search)
 const staging=params.get('test')==='1'
@@ -31,6 +34,7 @@ function settings(){
     steering:0,reach:1,controlSize:1,contrast:1,leftPedals:false,
     muted:false,track:0,rival:0,sfx:.8,music:.38,fps:false,best:0,paints:lineup.map(c=>c.tint),designs:lineup.map(()=>designFor())
   }
+  if(turkce())p.imperial=false
   if(staging)return p
   let data
   try{data=JSON.parse(localStorage.getItem(saveKey))}catch{}
@@ -51,15 +55,21 @@ function settings(){
 function fatal(e){
   console.error(e)
   loader.hidden=false;loader.className='error'
-  document.getElementById('loadMessage').textContent=/webgl|context/i.test(e?.message)?
+  document.getElementById('loadMessage').textContent=cevir(/webgl|context/i.test(e?.message)?
     'WebGL 2 is unavailable. Enable graphics acceleration in your browser and refresh this page.':
-    'The game could not load. '+(e?.message||'Please check the game files and refresh.')
+    'The game could not load. '+(e?.message||'Please check the game files and refresh.'))
 }
 export class Strada {
-  constructor(){
+  constructor({kariyer=false}={}){
     this.prefs=settings()
     this.pacer=new FramePacer()
     this.hud=new HUD(name=>this.action(name))
+    if(kariyer&&!staging){
+      let depo=null
+      try{depo=localStorage}catch{}
+      this.kariyer=new Kariyer(depo,(mesaj,sure)=>this.hud.toast(mesaj,sure))
+      if(!this.kariyer.sahip(this.prefs.car))this.prefs.car=baslangicAraci
+    }
     this.state=new Drive((type,data)=>this.event(type,data))
     this.trial=new Trial()
     this.sectors=new SectorBook(staging)
@@ -71,7 +81,8 @@ export class Strada {
     }
     this.input=new Input(this)
     this.menu=new Menu(this)
-    this.duo=new Duo(this,staging)
+    // Özel sürüş ayrı bir sunucu ister, kariyer sürümünde kapalıdır.
+    this.duo=new Duo(this,staging||!!this.kariyer)
     this.hideHud=false
     this.record=false
     this.fps=0
@@ -84,7 +95,8 @@ export class Strada {
     this.dirty=true
   }
   async prepare(){
-    const report=loaderProgress(loader,document.getElementById('loadMessage'),!!window.__stradaFiles)
+    const progress=loaderProgress(loader,document.getElementById('loadMessage'),!!window.__stradaFiles)
+    const report=(v,stage)=>progress(v,cevir(stage))
     report(0,'Opening the route')
     const game=this.game=new Renderer(canvas,v=>report(.54*v,v<.49?'Loading the landscape':'Preparing the road'))
     await Promise.all([game.prepare(this.prefs.quality,()=>{game.force=true;this.invalidate()}),this.trial.prepare(this.prefs.best,staging)])
@@ -97,6 +109,8 @@ export class Strada {
     this.applyPrefs()
     this.state.reset()
     this.journey.begin(this.state)
+    this.kariyer?.basla(this.state)
+    this.cuzdan()
     report(.55,'Preparing the light')
     await Promise.all([sample,warmDevice(game,(v,stage)=>report(.55+.4*v,stage),this.prefs.camera===4)])
     report(.97,'Ready at Lago di Sera')
@@ -117,7 +131,10 @@ export class Strada {
       if(staging)this.installStudio()
     }
     if(!staging)requestAnimationFrame(this.frame)
-    const checkpoint=()=>this.state.pair?this.duo.checkpoint():this.journey.checkpoint(this.state,true)
+    const checkpoint=()=>{
+      this.kariyer?.kaydet()
+      return this.state.pair?this.duo.checkpoint():this.journey.checkpoint(this.state,true)
+    }
     addEventListener('pagehide',checkpoint)
     addEventListener('resize',()=>{this.plan=null;this.quality();game.resize();this.invalidate()})
     document.addEventListener('fullscreenchange',()=>{
@@ -137,7 +154,7 @@ export class Strada {
       this.audio.sleep(true)
       if(!this.menu.page)this.menu.show('pause')
       loader.hidden=false;loader.className='error'
-      document.getElementById('loadMessage').textContent='Graphics paused. Waiting for the browser to restore WebGL.'
+      document.getElementById('loadMessage').textContent=cevir('Graphics paused. Waiting for the browser to restore WebGL.')
     })
     canvas.addEventListener('webglcontextrestored',()=>{
       game.force=true
@@ -176,6 +193,7 @@ export class Strada {
     this.state.difficulty=this.prefs.difficulty
     this.state.reset(distance,mode)
     this.journey.begin(this.state)
+    this.kariyer?.basla(this.state)
     this.trial.start(this.state)
     this.sectors.result=null
     this.record=false
@@ -191,7 +209,20 @@ export class Strada {
     this.menu.close()
     this.applyPrefs()
   }
+  cuzdan(){
+    if(this.kariyer)this.hud.cuzdan(lira(this.kariyer.para))
+  }
+  // Satın alma sayfasında arabayı sahnede gösterir. Tercihe yazılmaz,
+  // sayfadan çıkınca sahip olunan araba geri gelir.
+  async goster(id){
+    this.vitrin=id!==this.prefs.car
+    await this.game.changeCar(id,this.prefs.paints[id])
+    this.state.select(id)
+    this.applyDesign()
+    this.invalidate()
+  }
   async select(id){
+    if(this.kariyer&&!this.kariyer.sahip(id))return
     if(id===this.state.carId||(this.state.competing||this.state.racing)&&this.state.started)return
     await this.game.changeCar(id,this.prefs.paints[id])
     this.state.select(id)
@@ -269,7 +300,7 @@ export class Strada {
     const name=sections[Math.min(5,s.sector)].name
     const pixels=matchMedia('(pointer:coarse)').matches?2073600:3686400
     this.saving=true
-    if(button){button.disabled=true;button.textContent='Exposing…'}
+    if(button){button.disabled=true;button.textContent=cevir('Exposing…')}
     try{
       g.resize(pixels)
       g.draw(s,s.time,{...orbit},true)
@@ -283,7 +314,7 @@ export class Strada {
       if(!blob)throw new Error('Empty image')
       const a=document.createElement('a')
       a.href=URL.createObjectURL(blob)
-      a.download='Strada - '+name+' - '+Date.now()+'.png'
+      a.download=oyunAdi+' - '+name+' - '+Date.now()+'.png'
       a.click()
       setTimeout(()=>URL.revokeObjectURL(a.href),3000)
     }catch(error){
@@ -336,6 +367,8 @@ export class Strada {
   }
   event(type,data){
     const {state:s,hud,game:g}=this
+    if(type==='pass')this.kariyer?.solla(s)
+    if(type==='split'||type==='finish')this.kariyer?.bolumBitti(s)
     this.audio.cue(type,data)
     if(type==='blowout')this.input.feedback.blowout()
     if(type==='impact'){
@@ -366,6 +399,8 @@ export class Strada {
       this.journey.finish(s)
       this.sectors.finish(s,this.trial,this.prefs.rival)
       this.trial.finish(s,this.record,!staging)
+      this.kariyer?.bitir(s,this.record)
+      this.cuzdan()
       this.menu.show('finish')
     }
   }
@@ -422,6 +457,7 @@ export class Strada {
         s.tick(input)
         this.input.feedback.sample(s,TICK)
         if(s.racing)this.trial.tick(s)
+        this.kariyer?.adim(s)
         if(s.wrecked&&s.wreckTime>wreckDuration)s.recover()
       }
       this.journey.checkpoint(s)
@@ -436,6 +472,7 @@ export class Strada {
       if(!this.hud.root.hidden){
         if(s.pair&&now>=this.hud.nextMap)this.hud.peer(this.duo.status())
         this.hud.update(s,now,this.fps)
+        this.cuzdan()
       }
     }else{
       if(!this.menu.page&&this.dirty){
@@ -457,8 +494,8 @@ export class Strada {
   }
 }
 
-async function start(){
+async function start(secenek){
   const release=showPlates(loader)
-  try{const app=new Strada();await app.prepare()}finally{release()}
+  try{const app=new Strada(secenek);await app.prepare()}finally{release()}
 }
-export function launch(){return start().catch(fatal)}
+export function launch(secenek){return start(secenek).catch(fatal)}

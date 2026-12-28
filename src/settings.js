@@ -1,5 +1,6 @@
 import {icon} from './icons.js'
 import {clamp} from './route.js'
+import {turkce} from './dil.js'
 
 export const touchLabels={
   steering:['Slider','Buttons'],
@@ -69,7 +70,7 @@ export function preferenceRows(app,labels,group){
       const percent=Math.round(100*p[key])
       return '<label class="row soundLevel" data-action="'+action+'"><span>'+title+'</span><input aria-label="'+title+'" type="range" min="0" max="100" step="1" value="'+percent+'" style="--volume:'+percent+'%"><output>'+percent+'%</output></label>'
     }else if(key in labels||key==='imperial'||key==='leftPedals'){
-      const value=key==='imperial'?p.imperial?'mph':'km/h':key==='leftPedals'?p.leftPedals?'Left':'Right':labels[key][p[key]]
+      const value=key==='imperial'?p.imperial?'mph':turkce()?'km/s':'km/h':key==='leftPedals'?p.leftPedals?'Left':'Right':labels[key][p[key]]
       control='<span class="end options">'+icon('minus',18)+'<b>'+value+'</b>'+icon('plus',18)+'</span>'
     }else{
       const on=key==='muted'?!p.muted:key==='fullscreen'?!!document.fullscreenElement:!!p[key]
